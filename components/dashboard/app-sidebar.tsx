@@ -39,6 +39,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useSubscription } from "@/components/subscription/subscription-provider"
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   user?: {
@@ -89,10 +90,22 @@ export function AppSidebar({ user, ...props }: AppSidebarProps) {
   const displayName = user?.name || user?.email?.split("@")[0] || "User"
   const userInitials = displayName.slice(0, 2).toUpperCase()
 
-  // Credits data (mocked for professional dashboard state)
-  const creditsRemaining = 85
-  const totalCredits = 100
-  const creditsPercentage = Math.round((creditsRemaining / totalCredits) * 100)
+  // Real subscription & daily usage data
+  const { subscription } = useSubscription()
+  const isUnlimited = subscription?.is_unlimited || subscription?.plan === "unlimited"
+  const currentUsage = subscription?.daily_usage_count ?? 0
+  const totalLimit = isUnlimited ? 999 : (subscription?.plan_limit ?? 5)
+  const creditsRemaining = isUnlimited ? "∞" : Math.max(0, totalLimit - currentUsage)
+  const planDisplayName =
+    subscription?.plan_name ||
+    (subscription?.plan === "pro"
+      ? "Pro Plan"
+      : subscription?.plan === "unlimited"
+      ? "Unlimited Plan"
+      : "Free Plan")
+  const creditsPercentage = isUnlimited
+    ? 100
+    : Math.round((Math.max(0, totalLimit - currentUsage) / (totalLimit || 1)) * 100)
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -178,11 +191,17 @@ export function AppSidebar({ user, ...props }: AppSidebarProps) {
               <div className="flex size-5 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
                 <Zap className="size-3 fill-current" />
               </div>
-              <span className="text-xs font-semibold text-sidebar-foreground">Credits Balance</span>
+              <span className="text-xs font-semibold text-sidebar-foreground">Daily AI Applies</span>
             </div>
             <span className="text-xs font-bold text-foreground font-mono">
-              {creditsRemaining}
-              <span className="text-[11px] font-normal text-muted-foreground">/{totalCredits}</span>
+              {isUnlimited ? (
+                "Unlimited"
+              ) : (
+                <>
+                  {creditsRemaining}
+                  <span className="text-[11px] font-normal text-muted-foreground">/{totalLimit}</span>
+                </>
+              )}
             </span>
           </div>
 
@@ -195,18 +214,18 @@ export function AppSidebar({ user, ...props }: AppSidebarProps) {
               />
             </div>
             <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-              <span>{creditsPercentage}% remaining</span>
-              <span>15 used this cycle</span>
+              <span>{isUnlimited ? "Unlimited daily cap" : `${creditsPercentage}% remaining`}</span>
+              <span>{currentUsage} used today</span>
             </div>
           </div>
 
           <div className="border-t border-sidebar-border/50 pt-2 flex items-center justify-between">
-            <span className="text-[10px] text-muted-foreground">Monthly Pro Plan</span>
+            <span className="text-[10px] text-muted-foreground">{planDisplayName}</span>
             <Link
               href="/dashboard/billing"
               className="text-[11px] font-medium text-primary hover:text-primary/80 transition-colors inline-flex items-center gap-0.5"
             >
-              Get more <ChevronRight className="size-3" />
+              Manage <ChevronRight className="size-3" />
             </Link>
           </div>
         </div>
@@ -224,12 +243,12 @@ export function AppSidebar({ user, ...props }: AppSidebarProps) {
                 }
               >
                 <Zap className="size-4 fill-current" />
-                <span className="sr-only">Credits: {creditsRemaining}/{totalCredits}</span>
+                <span className="sr-only">Applies: {creditsRemaining}/{totalLimit}</span>
               </TooltipTrigger>
               <TooltipContent side="right" align="center">
                 <div className="text-xs space-y-1">
-                  <p className="font-semibold">{creditsRemaining} / {totalCredits} Credits</p>
-                  <p className="text-[10px] text-muted-foreground">Click to view Billing & Credits</p>
+                  <p className="font-semibold">{isUnlimited ? "Unlimited Daily Applies" : `${creditsRemaining} / ${totalLimit} Applies Remaining`}</p>
+                  <p className="text-[10px] text-muted-foreground">{planDisplayName} • Click for Billing</p>
                 </div>
               </TooltipContent>
             </Tooltip>
